@@ -2,16 +2,16 @@
 #property version "1.00"
 #property description "Smart Multi Pair EA - Trend Scanner"
 
-input string PairsList = "EURUSD,GBPUSD,USDJPY,AUDUSD,USDCAD,EURJPY";
+// Tumepunguza pairs kuwa 2 tu kwa ajili ya mtaji mdogo
+input string PairsList = "EURUSD,GBPUSD";
 input ENUM_TIMEFRAMES TimeFrame = PERIOD_H1;
 input int FastMA = 20;
 input int SlowMA = 50;
 
-// --- Vigezo vya Risk Management ---
-input double LotSize = 0.01;   // Ukubwa wa Lot kwa kila trade
-input int MagicNumber = 12345; // Namba ya kutambua trade zako
-input int StopLoss = 300;      // Stop Loss kwa Points
-input int TakeProfit = 600;    // Take Profit kwa Points
+input double LotSize = 0.01;   
+input int MagicNumber = 12345; 
+input int StopLoss = 300;      
+input int TakeProfit = 600;    
 
 string Symbols[];
 int FastHandles[];
@@ -34,14 +34,10 @@ int OnInit()
 
       SymbolSelect(Symbols[i], true);
 
-      FastHandles[i] = iMA(Symbols[i], TimeFrame,
-                           FastMA, 0, MODE_EMA, PRICE_CLOSE);
+      FastHandles[i] = iMA(Symbols[i], TimeFrame, FastMA, 0, MODE_EMA, PRICE_CLOSE);
+      SlowHandles[i] = iMA(Symbols[i], TimeFrame, SlowMA, 0, MODE_EMA, PRICE_CLOSE);
 
-      SlowHandles[i] = iMA(Symbols[i], TimeFrame,
-                           SlowMA, 0, MODE_EMA, PRICE_CLOSE);
-
-      if(FastHandles[i] == INVALID_HANDLE ||
-         SlowHandles[i] == INVALID_HANDLE)
+      if(FastHandles[i] == INVALID_HANDLE || SlowHandles[i] == INVALID_HANDLE)
       {
          Print("Indicator error: ", Symbols[i]);
          return INIT_FAILED;
@@ -56,6 +52,10 @@ int OnInit()
 
 void OnTimer()
 {
+   // Kizuizi kipya: Kama tayari kuna trade yoyote, robot isifanye kitu
+   if(PositionsTotal() > 0) 
+      return; 
+
    for(int i = 0; i < ArraySize(Symbols); i++)
    {
       double fast[];
@@ -70,18 +70,23 @@ void OnTimer()
       if(CopyBuffer(SlowHandles[i], 0, 1, 1, slow) < 1)
          continue;
 
-      // Logic ya kufungua trade
       if(fast[0] > slow[0])
       {
          Print(Symbols[i], " : UP TREND");
          if(!IsTradeOpen(Symbols[i]))
+         {
             ExecuteTrade(Symbols[i], ORDER_TYPE_BUY);
+            break; // Ikishafungua trade moja, isikague pairs zilizobaki
+         }
       }
       else if(fast[0] < slow[0])
       {
          Print(Symbols[i], " : DOWN TREND");
          if(!IsTradeOpen(Symbols[i]))
+         {
             ExecuteTrade(Symbols[i], ORDER_TYPE_SELL);
+            break; // Ikishafungua trade moja, isikague pairs zilizobaki
+         }
       }
       else
       {
@@ -90,9 +95,7 @@ void OnTimer()
    }
 }
 
-void OnTick()
-{
-}
+void OnTick() {}
 
 void OnDeinit(const int reason)
 {
@@ -100,15 +103,10 @@ void OnDeinit(const int reason)
 
    for(int i = 0; i < ArraySize(Symbols); i++)
    {
-      if(FastHandles[i] != INVALID_HANDLE)
-         IndicatorRelease(FastHandles[i]);
-
-      if(SlowHandles[i] != INVALID_HANDLE)
-         IndicatorRelease(SlowHandles[i]);
+      if(FastHandles[i] != INVALID_HANDLE) IndicatorRelease(FastHandles[i]);
+      if(SlowHandles[i] != INVALID_HANDLE) IndicatorRelease(SlowHandles[i]);
    }
 }
-
-// --- Kazi za kutrade na kusimamia hatari ---
 
 bool IsTradeOpen(string symbol)
 {
@@ -122,11 +120,8 @@ bool IsTradeOpen(string symbol)
 
 void ExecuteTrade(string symbol, ENUM_ORDER_TYPE type)
 {
-   MqlTradeRequest request;
-   MqlTradeResult result;
-   
-   ZeroMemory(request);
-   ZeroMemory(result);
+   MqlTradeRequest request = {};
+   MqlTradeResult result = {};
    
    double point = SymbolInfoDouble(symbol, SYMBOL_POINT);
    int digits = (int)SymbolInfoInteger(symbol, SYMBOL_DIGITS);
@@ -155,4 +150,3 @@ void ExecuteTrade(string symbol, ENUM_ORDER_TYPE type)
       Print("Kosa la Trade kwenye ", symbol, ": ", result.retcode);
    else
       Print("Trade imefanikiwa kwenye ", symbol, " na SL/TP zimewekwa.");
-}
