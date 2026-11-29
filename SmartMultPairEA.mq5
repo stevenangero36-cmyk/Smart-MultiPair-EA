@@ -150,3 +150,4 @@ void ExecuteTrade(string symbol, ENUM_ORDER_TYPE type)
       Print("Kosa la Trade kwenye ", symbol, ": ", result.retcode);
    else
       Print("Trade imefanikiwa kwenye ", symbol, " na SL/TP zimewekwa.");
+}
